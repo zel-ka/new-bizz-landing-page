@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798458917661,
+      "tag": "0000_restore_uploaded_business_schema",
+      "breakpoints": true
+    }
+  ]
+}

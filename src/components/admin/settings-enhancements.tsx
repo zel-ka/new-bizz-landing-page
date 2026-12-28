@@ -136,7 +136,7 @@ export function SettingsEnhancements() {
 
 function LocationSettings() {
   const search = useSearch({ from: "/_authenticated/m/admin/settings" });
-  const navigate = useNavigate({ from: "/_authenticated/m/admin/settings" });
+  const navigate = useNavigate({ from: "/m/admin/settings" });
   const page = Math.max(1, search.locationsPage ?? 1);
   const load = useServerFn(getSettingsLocations); const save = useServerFn(saveSettingsLocation); const remove = useServerFn(deleteSettingsLocation);
   const qc = useQueryClient();
@@ -157,7 +157,7 @@ function LocationSettings() {
 }
 
 function ProductAlerts({ stock }: { stock: StockSettings }) {
-  const search = useSearch({ from: "/_authenticated/m/admin/settings" }); const navigate = useNavigate({ from:"/_authenticated/m/admin/settings" });
+  const search = useSearch({ from: "/_authenticated/m/admin/settings" }); const navigate = useNavigate({ from:"/m/admin/settings" });
   const page = Math.max(1, search.stockPage ?? 1); const term = search.stockSearch ?? "";
   const load = useServerFn(findSettingsProducts); const save = useServerFn(saveProductThresholds); const qc = useQueryClient();
   const query = useQuery({ queryKey:["settings-products",page,term],queryFn:() => load({data:{page,search:term}}) });
