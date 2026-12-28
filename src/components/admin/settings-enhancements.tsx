@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Building2, MapPin, Package, Printer, Plus } from "lucide-react";
+import { Bell, Building2, MapPin, Package, Printer, Plus, UserRound, Shield, RefreshCw, CircleHelp, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,8 +16,8 @@ import { TaxTable } from "@/components/tax/tax-workspace";
 import { BusinessLogoPicker } from "@/components/business/logo-picker";
 import { businessLogoUrl, uploadBusinessLogo } from "@/lib/business-logo";
 import { supabase } from "@/integrations/supabase/client";
-import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile } from "@/lib/settings.functions";
-import { classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
+import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile, getSettingsAccount, saveSettingsAccount, saveActiveLocation } from "@/lib/settings.functions";
+import { accountSettingsSchema, classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
 
 const CARD = "rounded-3xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl sm:p-5";
 const PRIMARY = "h-9 bg-amber-400 text-black hover:bg-amber-300";
@@ -43,7 +43,7 @@ export function SettingsEnhancements() {
   const savePreferences = useServerFn(saveSettingsPreferences);
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["settings-enhancements"], queryFn: () => load() });
-  const [profile, setProfile] = useState({ business_name: "", business_address: "", phone: "", additional_phones: "", business_email: "", tax_registration_number: "", currency: "TZS", receipt_header: "" });
+  const [profile, setProfile] = useState({ business_name: "", business_address: "", phone: "", additional_phones: "", business_email: "", tax_registration_number: "", currency: "TZS", receipt_header: "", business_type: "", sector: "" });
   const [receipts, setReceipts] = useState<ReceiptSettings>(() => receiptSettingsSchema.parse({}));
   const [stock, setStock] = useState<StockSettings>(() => stockSettingsSchema.parse({}));
   const [notifications, setNotifications] = useState<NotificationSettings>(() => notificationSettingsSchema.parse({}));
@@ -55,7 +55,7 @@ export function SettingsEnhancements() {
   useEffect(() => {
     if (!query.data) return;
     const p = query.data.profile;
-    setProfile({ business_name: p.business_name ?? "", business_address: p.business_address ?? "", phone: p.phone ?? "", additional_phones: p.additional_phones, business_email: p.business_email ?? "", tax_registration_number: p.tax_registration_number ?? "", currency: p.currency, receipt_header: p.receipt_header ?? "" });
+    setProfile({ business_name: p.business_name ?? "", business_address: p.business_address ?? "", phone: p.phone ?? "", additional_phones: p.additional_phones, business_email: p.business_email ?? "", tax_registration_number: p.tax_registration_number ?? "", currency: p.currency, receipt_header: p.receipt_header ?? "", business_type: p.business_type ?? "", sector: p.sector ?? "" });
     setReceipts(query.data.receipts); setStock(query.data.stock); setNotifications(query.data.notifications);
     let alive = true;
     void businessLogoUrl(p.logo_path).then((url) => { if (alive) setLogoUrl(url); });
@@ -98,32 +98,65 @@ export function SettingsEnhancements() {
   if (query.isPending) return <div className="space-y-4" aria-label="Loading settings"><Skeleton className="h-48 rounded-3xl" /><Skeleton className="h-40 rounded-3xl" /></div>;
   if (query.error) return <div className={CARD}><p className="text-sm text-rose-200">{query.error.message}</p><Button variant="outline" className="mt-3" onClick={() => void query.refetch()}>Retry settings</Button></div>;
   return <div className="space-y-5">
+    <div className="flex flex-wrap gap-2" aria-label="Settings sections">{["Shop", "Receipts & printing", "Stock & alerts", "Customers & notifications", "Preferences, sync & account security", "Your plan & account"].map((name, index) => <a key={name} href={`#settings-group-${index}`} className="rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-white/70 hover:bg-white/10">{name}</a>)}</div>
+    <h2 id="settings-group-0" className="scroll-mt-6 font-display text-lg text-white">Shop</h2>
     <Section title="Shop · Business profile" icon={Building2}>
-      <div className="grid gap-4 sm:grid-cols-2">{profileField("business_name", "Business name")}{profileField("business_address", "Physical address")}{profileField("phone", "Primary phone")}{profileField("additional_phones", "Additional phone numbers")}{profileField("business_email", "Business email", "email")}{profileField("tax_registration_number", "TIN / Tax registration number")}{profileField("currency", "Currency code")}{profileField("receipt_header", "Receipt header")}</div>
+      <div className="grid gap-4 sm:grid-cols-2">{profileField("business_name", "Business name")}{profileField("business_address", "Physical address")}{profileField("phone", "Primary phone")}{profileField("additional_phones", "Additional phone numbers")}{profileField("business_email", "Business email", "email")}{profileField("tax_registration_number", "TIN / Tax registration number")}{profileField("business_type", "Business type")}{profileField("sector", "Sector")}{profileField("currency", "Currency code")}{profileField("receipt_header", "Receipt header")}</div>
       <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={profileMutation.isPending} onClick={() => { const parsed = profileSettingsSchema.safeParse(profile); if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Check the profile fields."); return; } profileMutation.mutate({ data: parsed.data }); }}>{profileMutation.isPending ? "Saving…" : "Save business profile"}</Button></div>
       <div className="mt-5 border-t border-white/10 pt-4" aria-busy={logoBusy}><BusinessLogoPicker value={logo} existingPath={query.data?.profile.logo_path ?? undefined} onChange={(v) => { if (!logoBusy) void changeLogo(v); }} /></div>
       <p className="mt-4 text-xs text-white/50">Existing legal form, sector, activities, employee and tax-registration fields remain available in <Link to="/m/compliance/profile" className="text-amber-200 underline">Business Profile</Link>.</p>
     </Section>
     <LocationSettings />
-    <Section title="Receipts & printing" icon={Printer}>
+    <h2 id="settings-group-1" className="scroll-mt-6 font-display text-lg text-white">Receipts & printing</h2>
+    <Section title="Printer & receipt settings" icon={Printer}>
       <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="paper-size" className={panelLabelCls}>Paper size</Label><Select value={receipts.paperSize} onValueChange={(v) => setReceipts((p) => ({ ...p, paperSize: v as ReceiptSettings["paperSize"] }))}><SelectTrigger id="paper-size" className={panelControlCls}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="80mm">80mm thermal</SelectItem><SelectItem value="58mm">58mm thermal</SelectItem><SelectItem value="A4">A4</SelectItem></SelectContent></Select></div><TextField label="Receipt footer message" value={receipts.footer} onChange={(footer) => setReceipts((p) => ({ ...p, footer }))} /></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3"><Toggle label="Show logo" checked={receipts.showLogo} onChange={(showLogo) => setReceipts((p) => ({ ...p, showLogo }))} /><Toggle label="Show tax details" checked={receipts.showTax} onChange={(showTax) => setReceipts((p) => ({ ...p, showTax }))} /><Toggle label="Show cashier name" checked={receipts.showCashier} onChange={(showCashier) => setReceipts((p) => ({ ...p, showCashier }))} /></div>
       <p className="mt-3 text-xs text-white/50">Receipt preferences apply to the test print below. Existing invoice and quotation PDFs remain unchanged.</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2"><Button variant="outline" size="sm" onClick={() => setPreview(true)}>Test Print</Button><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("receipts")}>Save receipt settings</Button></div>
     </Section>
-    <Section title="Stock & alerts" icon={Package}>
+    <h2 id="settings-group-2" className="scroll-mt-6 font-display text-lg text-white">Stock & alerts</h2>
+    <Section title="Stock alerts" icon={Package}>
       <div className="grid gap-4 sm:grid-cols-3"><TextField label="Global low-stock threshold" type="number" value={stock.lowStock} onChange={(v) => setStock((p) => ({ ...p, lowStock: Number(v) }))} /><TextField label="Global out-of-stock threshold" type="number" value={stock.outOfStock} onChange={(v) => setStock((p) => ({ ...p, outOfStock: Number(v) }))} /><TextField label="Expiry warning days" type="number" value={stock.expiryDays} onChange={(v) => setStock((p) => ({ ...p, expiryDays: Number(v) }))} /></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3"><Toggle label="Low-stock warnings" checked={stock.lowEnabled} onChange={(lowEnabled) => setStock((p) => ({ ...p, lowEnabled }))} /><Toggle label="Out-of-stock warnings" checked={stock.outEnabled} onChange={(outEnabled) => setStock((p) => ({ ...p, outEnabled }))} /><Toggle label="Expiry warnings" checked={stock.expiryEnabled} onChange={(expiryEnabled) => setStock((p) => ({ ...p, expiryEnabled }))} /></div>
       <p className="mt-3 text-xs text-white/50">Expiry preferences are saved, but expiry alerts require dated stock batches, which are not recorded by the current inventory.</p>
       <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("stock")}>Save stock settings</Button></div>
       <ProductAlerts stock={query.data?.stock ?? stock} />
     </Section>
-    <Section title="Notifications & owner alerts" icon={Bell}>
+    <Section title="Customize form fields" icon={Package}>
+      <p className="text-sm text-white/70">Product fields are managed by the existing Inventory form. Field visibility controls are not connected yet.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">{["Expiry date field", "Batch number field", "Barcode field"].map((label) => <Toggle key={label} label={label} checked={false} disabled onChange={() => {}} />)}</div>
+    </Section>
+    <h2 id="settings-group-3" className="scroll-mt-6 font-display text-lg text-white">Customers & notifications</h2>
+    <Section title="Payment reminders" icon={Bell}>
+      <p className="text-sm text-white/70">Automated overdue reminders and WhatsApp/SMS delivery are not connected. Existing customer credit records remain unchanged.</p>
+    </Section>
+    <Section title="Notifications & offers · Owner alerts" icon={Bell}>
       <div className="grid gap-3 sm:grid-cols-2">{([ ["system", "System notifications"], ["updates", "Product updates"], ["offers", "Promotional news"], ["dailySummary", "Daily evening sales summary"], ["criticalStock", "Critical stock alerts"] ] as const).map(([key,label]) => <Toggle key={key} label={label} checked={notifications[key]} onChange={(v) => setNotifications((p) => ({ ...p, [key]: v }))} />)}<Toggle label="Unsynced device warnings" checked={notifications.unsyncedDevices} onChange={(unsyncedDevices) => setNotifications((p) => ({ ...p, unsyncedDevices }))} /></div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2"><TextField label="Daily summary time" type="time" value={notifications.dailyTime} onChange={(dailyTime) => setNotifications((p) => ({ ...p, dailyTime }))} /><TextField label="Time zone" value={notifications.timezone} onChange={(timezone) => setNotifications((p) => ({ ...p, timezone }))} /></div>
       <p className="mt-3 text-xs text-white/50">Owner alerts appear in the notification bell while the app is open. Daily summaries become available after your chosen time. Device-sync warnings and news preferences are saved; device-sync tracking and a news feed are not connected yet.</p>
       <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("notifications")}>Save notification settings</Button></div>
     </Section>
+    <h2 id="settings-group-4" className="scroll-mt-6 font-display text-lg text-white">Preferences, sync & account security</h2>
+    <Section title="Preferences" icon={Shield}>
+      <p className="text-sm text-white/70">The app currently uses English and its existing appearance. English / Kiswahili translation and System / Light / Dark appearance switching are not connected.</p>
+    </Section>
+    <Section title="Sync status" icon={RefreshCw}>
+      <p className="text-sm text-white/70">Settings save directly to your online account. Offline device synchronization and a failed-record queue are not available.</p>
+      <Button variant="outline" className="mt-3" disabled>Sync Now</Button>
+      <p className="mt-2 text-xs text-white/50">Last device sync: unavailable · Needs Attention: device queue unavailable</p>
+    </Section>
+    <Section title="Account & privacy" icon={Shield}>
+      <Toggle label="App Lock (PIN / Biometrics)" checked={false} disabled onChange={() => {}} />
+      <p className="mt-3 text-sm text-white/70">App Lock and a signed-in devices list are not connected. Use Sign out of all devices below to revoke other account sessions.</p>
+      <p className="mt-2 text-xs text-white/50">App permissions: no camera, microphone or location access is requested by Settings.</p>
+    </Section>
+    <Section title="Support & app" icon={CircleHelp}>
+      <Button variant="outline" asChild><a href="https://wa.me/255752519974" target="_blank" rel="noopener noreferrer">Help & Support on WhatsApp</a></Button>
+      <p className="mt-2 text-sm text-white/70">Privacy Policy: no policy has been supplied.</p>
+      <p className="mt-2 text-xs text-white/50">App: Bizz · Version / build: not configured</p>
+    </Section>
+    <h2 id="settings-group-5" className="scroll-mt-6 font-display text-lg text-white">Your plan & account</h2>
+    <AccountSettings fullName={query.data?.profile.full_name ?? ""} phone={query.data?.profile.phone ?? ""} />
     <ModernDialog open={preview} onClose={() => setPreview(false)} title="Test receipt preview" description={`${receipts.paperSize} · Printer alignment test, not a sale`} icon={Printer} footer={<Button className={PRIMARY} onClick={printReceipt}>Print preview</Button>}>
       <div ref={receiptRef} style={{ width: receipts.paperSize === "A4" ? "100%" : receipts.paperSize, maxWidth: "100%", margin: "0 auto", background: "white", color: "black", padding: "5mm", boxSizing: "border-box", fontFamily: "monospace", fontSize: "12px", textAlign: "center", overflowWrap: "anywhere" }}>
         {receipts.showLogo && (logo || logoUrl) ? <img src={logo || logoUrl || ""} alt="Business logo" width={120} height={60} style={{ objectFit: "contain", margin: "0 auto 8px" }} /> : null}
@@ -167,5 +200,58 @@ function ProductAlerts({ stock }: { stock: StockSettings }) {
     <TextField label="Find product for alerts" value={term} onChange={(stockSearch) => void navigate({to:".",replace:true,search:(prev) => ({...prev,stockSearch,stockPage:1})})} />
     <div className="mt-3">{query.isPending ? <Skeleton className="h-28 rounded-2xl" /> : query.error ? <p className="text-sm text-rose-200">{query.error.message}<Button variant="outline" onClick={() => void query.refetch()}>Retry product alerts</Button></p> : <><TaxTable rows={query.data?.rows ?? []} columns={[{key:"name",label:"Product"},{key:"stock_quantity",label:"Stock"},{key:"threshold",label:"Low / out",render:(p) => { const t=resolveStockThresholds(p,stock);return `${t.lowStock} / ${t.outOfStock}`; }},{key:"status",label:"Status",hideOnMobile:true,render:(p) => classifyStock(p.stock_quantity,resolveStockThresholds(p,stock))}]} searchKeys={(p) => p.name} onEdit={(p) => {setEditing(p);setValues({low:p.low_stock_threshold?.toString() ?? "",out:p.out_of_stock_threshold?.toString() ?? "",expiry:p.expiry_warning_days?.toString() ?? ""});}} empty={{title:"No matching products",description:"Add products in Inventory or change your search.",icon:Package}} /><Pagination page={page} count={query.data?.count ?? 0} setPage={(stockPage) => void navigate({to:".",search:(prev) => ({...prev,stockPage})})} /></>}</div>
     <ModernDialog open={editing!==null} onClose={() => setEditing(null)} title="Product stock alerts" description={editing?.name} icon={Package} footer={<Button className={PRIMARY} disabled={mutation.isPending} onClick={() => {if(editing) mutation.mutate({data:{id:editing.id,low_stock_threshold:values.low === "" ? null:Number(values.low),out_of_stock_threshold:values.out === "" ? null:Number(values.out),expiry_warning_days:values.expiry === "" ? null:Number(values.expiry)}});}}>Save product thresholds</Button>}><div className="space-y-4"><TextField label="Product low-stock override" type="number" value={values.low} onChange={(low) => setValues((p) => ({...p,low}))} /><TextField label="Product out-of-stock override" type="number" value={values.out} onChange={(out) => setValues((p) => ({...p,out}))} /><TextField label="Product expiry-days override" type="number" value={values.expiry} onChange={(expiry) => setValues((p) => ({...p,expiry}))} /></div></ModernDialog>
+  </div>;
+}
+
+function AccountSettings({ fullName, phone }: { fullName: string; phone: string }) {
+  const load = useServerFn(getSettingsAccount);
+  const save = useServerFn(saveSettingsAccount);
+  const setLocation = useServerFn(saveActiveLocation);
+  const loadLocations = useServerFn(getSettingsLocations);
+  const search = useSearch({ from: "/_authenticated/m/admin/settings" });
+  const navigate = useNavigate({ from: "/m/admin/settings" });
+  const qc = useQueryClient();
+  const page = Math.max(1, search.locationsPage ?? 1);
+  const query = useQuery({ queryKey: ["settings-account"], queryFn: () => load() });
+  const locations = useQuery({ queryKey: ["settings-locations", page], queryFn: () => loadLocations({ data: { page } }) });
+  const [name, setName] = useState(fullName);
+  const [signingOut, setSigningOut] = useState<"local" | "global" | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setName(fullName), [fullName]);
+  const mutation = useMutation({ mutationFn: save, onSuccess: async () => { toast.success("Personal profile saved"); await Promise.all([qc.invalidateQueries({ queryKey: ["settings-enhancements"] }), qc.invalidateQueries({ queryKey: ["current-account"] })]); }, onError: (e) => toast.error(e.message) });
+  const locationMutation = useMutation({ mutationFn: setLocation, onSuccess: async () => { toast.success("Active location saved"); await qc.invalidateQueries({ queryKey: ["settings-account"] }); }, onError: (e) => toast.error(e.message) });
+  const signOut = async () => {
+    if (!signingOut || busy) return;
+    setBusy(true);
+    try {
+      await qc.cancelQueries(); qc.clear();
+      const { error } = await supabase.auth.signOut({ scope: signingOut });
+      if (error) throw new Error("Could not sign out. Please try again.");
+      toast.success(signingOut === "global" ? "Account sessions signed out" : "Signed out");
+      await navigate({ to: "/auth", replace: true });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not sign out."); } finally { setBusy(false); setSigningOut(null); }
+  };
+  const subscription = query.data?.subscription;
+  const remaining = subscription?.expires_at ? Math.max(0, Math.ceil((new Date(subscription.expires_at).getTime() - Date.now()) / 86400000)) : null;
+  return <div className="space-y-5">
+    <Section title="Subscription status" icon={CreditCard}>
+      {query.isPending ? <Skeleton className="h-24 rounded-2xl" /> : query.error ? <div><p className="text-sm text-rose-200">{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>Retry account settings</Button></div> : <div className="rounded-2xl border border-white/15 bg-white/5 p-4"><p className="text-xl font-semibold text-white">{subscription?.plan || "No subscription recorded"}</p><p className="mt-1 text-sm text-white/60">{subscription?.status || "Contact support to confirm your plan."}</p>{remaining !== null ? <p className="mt-2 text-sm text-white/70">{remaining} days remaining · Expires {new Date(subscription!.expires_at!).toLocaleDateString()}</p> : null}<Button className="mt-3" variant="outline" asChild><a href="https://wa.me/255752519974?text=Hello%2C%20I%20would%20like%20help%20with%20my%20Bizz%20subscription." target="_blank" rel="noopener noreferrer">Upgrade / Contact Support</a></Button><p className="mt-2 text-xs text-white/50">Contact support for plan changes. Settings cannot change subscription entitlements.</p></div>}
+    </Section>
+    <Section title="User profile & username" icon={UserRound}>
+      <TextField label="Your full name" value={name} onChange={setName} />
+      <div className="mt-4"><Label htmlFor="account-login-phone" className={panelLabelCls}>Login phone number</Label><Input id="account-login-phone" value={phone} readOnly className={panelControlCls} /></div>
+      <p className="mt-2 text-xs text-white/50">Your phone number is your login username. Changing the login identifier requires verified account recovery; editing this profile will not change it.</p>
+      <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={mutation.isPending} onClick={() => { const parsed = accountSettingsSchema.safeParse({ full_name: name }); if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Enter your name."); return; } mutation.mutate({ data: parsed.data }); }}>Save personal profile</Button></div>
+    </Section>
+    <Section title="Active location switcher" icon={MapPin}>
+      <p className="mb-3 text-xs text-white/50">Save your preferred branch. Existing stock, sales and financial records remain unchanged; this is not a branch filter for those modules.</p>
+      {locations.isPending ? <Skeleton className="h-12 rounded-xl" /> : locations.error ? <p className="text-sm text-rose-200">{locations.error.message}</p> : <><Label htmlFor="preferred-location" className={panelLabelCls}>Preferred active branch</Label><Select value={query.data?.activeLocationId ?? "none"} disabled={query.isPending || !!query.error || locationMutation.isPending} onValueChange={(value) => locationMutation.mutate({ data: { locationId: value === "none" ? null : value } })}><SelectTrigger id="preferred-location" className={panelControlCls}><SelectValue placeholder={query.data?.activeLocationId ? "Saved branch (browse locations to view)" : "No active branch"} /></SelectTrigger><SelectContent><SelectItem value="none">No active branch</SelectItem>{(locations.data?.rows ?? []).filter((row) => row.active).map((row) => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select><Pagination page={page} count={locations.data?.count ?? 0} setPage={(locationsPage) => void navigate({ to: ".", search: (prev) => ({ ...prev, locationsPage }) })} /></>}
+    </Section>
+    <Section title="Danger zone" icon={Shield}>
+      <p className="text-sm text-white/70">Reset Account is unavailable until test records are identified. Delete My Account is unavailable until a verified deletion and retention process is configured.</p>
+      <div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" disabled>Reset Account</Button><Button variant="outline" disabled>Delete My Account</Button><Button variant="outline" disabled={busy} onClick={() => setSigningOut("local")}>Sign Out</Button><Button variant="outline" disabled={busy} onClick={() => setSigningOut("global")}>Sign out of all devices</Button></div>
+      <p className="mt-3 text-xs text-white/50">Other devices are signed out when their sessions refresh. Already-issued access tokens remain valid until they expire.</p>
+    </Section>
+    <ConfirmDialog confirmLabel="Sign out" open={signingOut !== null} onClose={() => { if (!busy) setSigningOut(null); }} title={signingOut === "global" ? "Sign out of all devices?" : "Sign out?"} description="Your saved business records will not be deleted. You will need your phone number and password to sign in again." onConfirm={() => void signOut()} />
   </div>;
 }

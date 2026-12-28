@@ -8,5 +8,13 @@ export const Route = createFileRoute("/_authenticated/m/admin/settings")({
     stockPage: z.number().optional(),
     stockSearch: z.string().optional(),
   }),
+  head: () => ({ meta: [
+    { title: "Settings — Bizz" },
+    { name: "description", content: "Manage your shop, receipts, stock alerts and account settings." },
+    { property: "og:title", content: "Settings — Bizz" },
+    { property: "og:description", content: "Manage your shop, receipts, stock alerts and account settings." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => <AdminPage section="settings" />,
 });

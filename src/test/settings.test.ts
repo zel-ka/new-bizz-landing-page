@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
+import { accountSettingsSchema, activeLocationSchema, profileSettingsSchema, classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
 
 test("per-product thresholds override global defaults while null inherits", () => {
   const global = stockSettingsSchema.parse({ lowStock: 5, outOfStock: 0, expiryDays: 30 });
@@ -25,4 +25,18 @@ test("evening summary appears at the chosen local time, not before", () => {
   assert.deepEqual(ownerAlertClock(new Date("2026-12-28T15:00:00Z"), "Africa/Dar_es_Salaam", "18:00"), { day: "2026-12-28", due: true });
   assert.equal(notificationSettingsSchema.safeParse({ dailyTime: "25:00" }).success, false);
   assert.equal(notificationSettingsSchema.safeParse({ timezone: "Invalid/Zone" }).success, false);
+});
+
+test("personal profile requires a nonblank name and never accepts ownership fields", () => {
+  assert.equal(accountSettingsSchema.safeParse({ full_name: "  " }).success, false);
+  assert.deepEqual(accountSettingsSchema.parse({ full_name: " Shop Owner ", id: "another-owner", role: "admin" }), { full_name: "Shop Owner" });
+});
+test("active branch can be cleared and malformed branch identifiers are rejected", () => {
+  assert.deepEqual(activeLocationSchema.parse({ locationId: null }), { locationId: null });
+  assert.equal(activeLocationSchema.safeParse({ locationId: "other-shop" }).success, false);
+});
+test("business form saves type and sector without accepting role or owner changes", () => {
+  const parsed = profileSettingsSchema.parse({ business_name: "Shop", business_address: "", phone: "", additional_phones: "", business_email: "", tax_registration_number: "", currency: "TZS", receipt_header: "", business_type: " Retail ", sector: " Trade ", role: "admin" });
+  assert.equal(parsed.business_type, "Retail"); assert.equal(parsed.sector, "Trade");
+  assert.equal("role" in parsed, false);
 });

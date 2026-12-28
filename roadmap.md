@@ -19,3 +19,13 @@
 - [ ] Units, brands and customer price groups with checkout integration.
 - [ ] Cash-register shifts and cash reconciliation.
 - [ ] Your Plan & Account, support and confirmed account actions.
+
+## Clean Settings interface
+- [x] Remove the raw setting values, resolved scope list and development overlays from Settings.
+- [x] Reuse existing profile, branch, receipt, stock and notification forms in six clean groups.
+- [x] Add personal profile saving, preferred branch selection and confirmed sign-out actions.
+- [ ] Verify Settings in the running app, saved changes and mobile layout.
+- [x] Connect Help & Support and Upgrade links to the supplied WhatsApp number.
+- [ ] Privacy policy and version/build wait for actual content.
+- [ ] Reset Account waits for the owner's definition of test data; account deletion waits for verified deletion/retention safeguards.
+- [ ] Offline sync/device lists, PIN/biometric lock, translations/themes, optional inventory field visibility and automated WhatsApp/SMS reminders require their own integrations; clearly unavailable, not simulated.

@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { locationSchema, notificationSettingsSchema, productThresholdSchema, profileSettingsSchema, receiptSettingsSchema, ownerAlertClock, resolveStockThresholds, stockSettingsSchema } from "@/lib/settings-schema";
+import { accountSettingsSchema, activeLocationSchema, locationSchema, notificationSettingsSchema, productThresholdSchema, profileSettingsSchema, receiptSettingsSchema, ownerAlertClock, resolveStockThresholds, stockSettingsSchema } from "@/lib/settings-schema";
 
 export const getSettings = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [profile, settings] = await Promise.all([
-    context.supabase.from("profiles").select("business_name,business_address,phone,additional_phones,business_email,tax_registration_number,currency,receipt_header,logo_path,full_name").eq("id", context.userId).single(),
+    context.supabase.from("profiles").select("business_name,business_address,phone,additional_phones,business_email,tax_registration_number,currency,receipt_header,logo_path,full_name,business_type,sector").eq("id", context.userId).single(),
     context.supabase.from("business_settings").select("setting_key,setting_value").eq("user_id", context.userId).in("setting_key", ["settings.receipts", "settings.stock", "settings.notifications"]),
   ]);
   if (profile.error || settings.error) throw new Error("Could not load your business settings.");
@@ -77,4 +77,27 @@ export const getOwnerAlerts = createServerFn({ method: "GET" }).middleware([requ
   const m = metrics as { low_stock: number; out_of_stock: number; sales_count: number; sales_total: number; cash_received: number };
   const { data: profile } = await context.supabase.from("profiles").select("currency").eq("id",context.userId).single();
   return { metrics: m, stock, notifications, ...clock, currency: profile?.currency ?? "TZS" };
+});
+
+export const getSettingsAccount = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const [subscription, active] = await Promise.all([
+    context.supabase.from("business_subscription").select("plan,status,expires_at").eq("business_id", context.userId).maybeSingle(),
+    context.supabase.from("business_settings").select("setting_value").eq("user_id", context.userId).eq("setting_key", "settings.activeLocation").maybeSingle(),
+  ]);
+  if (subscription.error || active.error) throw new Error("Could not load account settings.");
+  return { subscription: subscription.data, activeLocationId: active.data?.setting_value || null };
+});
+export const saveSettingsAccount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(accountSettingsSchema).handler(async ({ data, context }) => {
+  const { error } = await context.supabase.from("profiles").update(data).eq("id", context.userId).select("id").single();
+  if (error) throw new Error("Could not save your profile.");
+  return { saved: true };
+});
+export const saveActiveLocation = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(activeLocationSchema).handler(async ({ data, context }) => {
+  if (data.locationId) {
+    const { data: location, error } = await context.supabase.from("business_locations").select("id").eq("id", data.locationId).eq("user_id", context.userId).eq("active", true).maybeSingle();
+    if (error || !location) throw new Error("Choose an active location belonging to your business.");
+  }
+  const { error } = await context.supabase.from("business_settings").upsert({ user_id: context.userId, setting_key: "settings.activeLocation", setting_value: data.locationId ?? "", description: "Preferred active branch" }, { onConflict: "user_id,setting_key" });
+  if (error) throw new Error("Could not save your active location.");
+  return { saved: true };
 });

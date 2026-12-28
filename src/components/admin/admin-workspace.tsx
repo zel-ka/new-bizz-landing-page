@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Activity, Key, Lock, Settings, Shield, Users } from "lucide-react";
 import { toast } from "sonner";
-import { BusinessScopePanel } from "@/components/admin/business-scope-panel";
+import { SettingsEnhancements } from "@/components/admin/settings-enhancements";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -945,83 +945,9 @@ function RolesPage() {
 
 
 function SettingsPage() {
-  const [rows, setRows] = useState<any[]>([]);
-  const [editing, setEditing] = useState<any | null>(null);
-  const refresh = async () => {
-    const { data } = await client
-      .from("business_settings")
-      .select("setting_key,setting_value,description,updated_at")
-      .order("setting_key");
-    setRows((data ?? []).map((row: any) => ({ ...row, id: row.setting_key })));
-  };
-  useEffect(() => {
-    void refresh();
-  }, []);
-  const save = async (value: Record<string, FieldValue>) => {
-    const { error } = await client.from("business_settings").upsert({
-      setting_key: str(value.key),
-      setting_value: str(value.value),
-      description: str(value.description) || null,
-    });
-    if (error) toast.error(error.message);
-    else {
-      toast.success("Setting saved");
-      setEditing(null);
-      await refresh();
-    }
-  };
   return (
     <AdminShell section="settings">
-      <BusinessScopePanel />
-      <TaxTable
-        rows={rows}
-        searchKeys={(row) => `${row.setting_key} ${row.description || ""}`}
-        columns={[
-          {
-            key: "setting_key",
-            label: "Setting",
-            render: (row) => <span className="font-medium text-white">{row.setting_key}</span>,
-          },
-          { key: "setting_value", label: "Value" },
-          { key: "description", label: "Description", hideOnMobile: true },
-          {
-            key: "updated_at",
-            label: "Updated",
-            render: (row) => new Date(row.updated_at).toLocaleDateString(),
-          },
-        ]}
-        onEdit={setEditing}
-        onAdd={() => setEditing({})}
-        addLabel="Add setting"
-        empty={{
-          title: "No business settings",
-          description: "Add supported configuration values for this business.",
-          icon: Settings,
-        }}
-      />
-      <RecordDialog
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title={editing?.setting_key ? "Edit setting" : "Add setting"}
-        description="Settings are persisted and can be consumed by business logic."
-        icon={Settings}
-        submitLabel="Save setting"
-        initialValue={
-          editing
-            ? {
-                key: editing.setting_key || "",
-                value: editing.setting_value || "",
-                description: editing.description || "",
-              }
-            : null
-        }
-        fields={[
-          { name: "key", label: "Setting key", type: "text", required: true },
-          { name: "value", label: "Value", type: "text", required: true },
-          { name: "description", label: "Description", type: "text" },
-        ]}
-        onSubmit={(value) => void save(value)}
-      />
+      <SettingsEnhancements />
     </AdminShell>
   );
 }

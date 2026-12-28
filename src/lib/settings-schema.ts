@@ -23,6 +23,7 @@ export const profileSettingsSchema = z.object({
   business_email: z.union([z.email(), z.literal("")]), tax_registration_number: z.string().max(100),
   currency: z.string().regex(/^[A-Z]{3}$/, "Use a three-letter currency code, such as TZS."),
   receipt_header: z.string().max(500),
+  business_type: z.string().trim().max(200).default(""), sector: z.string().trim().max(200).default(""),
 });
 export const locationSchema = z.object({
   id: z.uuid().optional(), name: z.string().trim().min(1).max(200), address: z.string().max(1000),
@@ -47,3 +48,8 @@ export function ownerAlertClock(now: Date, timezone: string, dailyTime: string) 
   const get = (name: string) => parts.find((p) => p.type === name)?.value ?? "";
   return { day: `${get("year")}-${get("month")}-${get("day")}`, due: `${get("hour")}:${get("minute")}` >= dailyTime };
 }
+
+export const accountSettingsSchema = z.object({
+  full_name: z.string().trim().min(1, "Enter your name.").max(200),
+});
+export const activeLocationSchema = z.object({ locationId: z.uuid().nullable() });
