@@ -849,6 +849,22 @@ export type Database = {
           },
         ]
       }
+      deactivated_accounts: {
+        Row: {
+          deactivated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          deactivated_at?: string
+          user_id: string
+        }
+        Update: {
+          deactivated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       employees: {
         Row: {
           created_at: string
@@ -3150,6 +3166,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      deactivate_own_account: { Args: { _user_id: string }; Returns: undefined }
       has_capability: {
         Args: { _business_id: string; _capability: string }
         Returns: boolean
@@ -3165,9 +3182,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_account_active: { Args: Record<PropertyKey, never>; Returns: boolean }
       owner_alert_metrics: {
         Args: { _day: string; _low: number; _out: number }
         Returns: Json
+      }
+      reset_account_transactions: {
+        Args: { _user_id: string }
+        Returns: undefined
       }
     }
     Enums: {

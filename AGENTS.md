@@ -11,3 +11,5 @@
 
 - Keep sales PDF item layout in the shared renderer, fitting photos proportionally and paginating full specifications so preview and export stay identical.
 - Apply database schema changes through Lovable Database migrations; keep imported business records out of source control and preserve owner IDs until account mapping is confirmed, to avoid exposing another owner's data.
+
+- Keep destructive account actions in authenticated server functions with a current-password check and service-only atomic database operations; account closure deactivates tenant access rather than claiming physical erasure.

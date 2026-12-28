@@ -15,6 +15,13 @@
       "when": 1798459471422,
       "tag": "0001_private_business_file_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798460697083,
+      "tag": "0002_protected_account_reset_and_deactivation",
+      "breakpoints": true
     }
   ]
 }

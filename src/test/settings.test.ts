@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountSettingsSchema, activeLocationSchema, profileSettingsSchema, classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
+import { accountActionSchema, accountSettingsSchema, activeLocationSchema, profileSettingsSchema, classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
 
 test("per-product thresholds override global defaults while null inherits", () => {
   const global = stockSettingsSchema.parse({ lowStock: 5, outOfStock: 0, expiryDays: 30 });
@@ -39,4 +39,13 @@ test("business form saves type and sector without accepting role or owner change
   const parsed = profileSettingsSchema.parse({ business_name: "Shop", business_address: "", phone: "", additional_phones: "", business_email: "", tax_registration_number: "", currency: "TZS", receipt_header: "", business_type: " Retail ", sector: " Trade ", role: "admin" });
   assert.equal(parsed.business_type, "Retail"); assert.equal(parsed.sector, "Trade");
   assert.equal("role" in parsed, false);
+});
+
+test("destructive actions require the exact confirmation word and a password", () => {
+  for (const [action, confirmation] of [["reset", "RESET"], ["delete", "DELETE"]]) {
+    assert.equal(accountActionSchema.safeParse({ action, confirmation, password: "current-password" }).success, true);
+    assert.equal(accountActionSchema.safeParse({ action, confirmation: confirmation?.toLowerCase(), password: "current-password" }).success, false);
+    assert.equal(accountActionSchema.safeParse({ action, confirmation, password: "" }).success, false);
+    assert.equal(accountActionSchema.safeParse({ action, confirmation: action === "reset" ? "DELETE" : "RESET", password: "current-password" }).success, false);
+  }
 });

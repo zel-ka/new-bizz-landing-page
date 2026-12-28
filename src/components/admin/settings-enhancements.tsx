@@ -16,8 +16,8 @@ import { TaxTable } from "@/components/tax/tax-workspace";
 import { BusinessLogoPicker } from "@/components/business/logo-picker";
 import { businessLogoUrl, uploadBusinessLogo } from "@/lib/business-logo";
 import { supabase } from "@/integrations/supabase/client";
-import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile, getSettingsAccount, saveSettingsAccount, saveActiveLocation } from "@/lib/settings.functions";
-import { accountSettingsSchema, classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
+import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile, getSettingsAccount, saveSettingsAccount, saveActiveLocation, performAccountAction } from "@/lib/settings.functions";
+import { accountActionSchema, accountSettingsSchema, classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
 
 const CARD = "rounded-3xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl sm:p-5";
 const PRIMARY = "h-9 bg-amber-400 text-black hover:bg-amber-300";
@@ -52,13 +52,17 @@ export function SettingsEnhancements() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [preview, setPreview] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
+  const hydrated = useRef(false);
   useEffect(() => {
-    if (!query.data) return;
+    if (!query.data || hydrated.current) return;
+    hydrated.current = true;
     const p = query.data.profile;
     setProfile({ business_name: p.business_name ?? "", business_address: p.business_address ?? "", phone: p.phone ?? "", additional_phones: p.additional_phones, business_email: p.business_email ?? "", tax_registration_number: p.tax_registration_number ?? "", currency: p.currency, receipt_header: p.receipt_header ?? "", business_type: p.business_type ?? "", sector: p.sector ?? "" });
     setReceipts(query.data.receipts); setStock(query.data.stock); setNotifications(query.data.notifications);
+  }, [query.data]);
+  useEffect(() => {
     let alive = true;
-    void businessLogoUrl(p.logo_path).then((url) => { if (alive) setLogoUrl(url); });
+    void businessLogoUrl(query.data?.profile.logo_path).then((url) => { if (alive) setLogoUrl(url); });
     return () => { alive = false; };
   }, [query.data]);
   const invalidate = async () => {
@@ -205,6 +209,7 @@ function ProductAlerts({ stock }: { stock: StockSettings }) {
 
 function AccountSettings({ fullName, phone }: { fullName: string; phone: string }) {
   const load = useServerFn(getSettingsAccount);
+  const performAction = useServerFn(performAccountAction);
   const save = useServerFn(saveSettingsAccount);
   const setLocation = useServerFn(saveActiveLocation);
   const loadLocations = useServerFn(getSettingsLocations);
@@ -217,6 +222,23 @@ function AccountSettings({ fullName, phone }: { fullName: string; phone: string 
   const [name, setName] = useState(fullName);
   const [signingOut, setSigningOut] = useState<"local" | "global" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"reset" | "delete" | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const [password, setPassword] = useState("");
+  const closeAction = () => { setAction(null); setConfirmation(""); setPassword(""); };
+  const actionMutation = useMutation({ mutationFn: performAction, onSuccess: async (result) => {
+    closeAction();
+    await qc.cancelQueries(); qc.clear();
+    if (result.action === "reset") {
+      toast.success("Account test data cleared");
+      await navigate({ to: "/dashboard", replace: true });
+    } else {
+      await supabase.auth.signOut({ scope: "global" });
+      localStorage.clear(); sessionStorage.clear();
+      toast.success("Account and business records deactivated");
+      await navigate({ to: "/auth", replace: true });
+    }
+  }, onError: (e) => toast.error(e.message) });
   useEffect(() => setName(fullName), [fullName]);
   const mutation = useMutation({ mutationFn: save, onSuccess: async () => { toast.success("Personal profile saved"); await Promise.all([qc.invalidateQueries({ queryKey: ["settings-enhancements"] }), qc.invalidateQueries({ queryKey: ["current-account"] })]); }, onError: (e) => toast.error(e.message) });
   const locationMutation = useMutation({ mutationFn: setLocation, onSuccess: async () => { toast.success("Active location saved"); await qc.invalidateQueries({ queryKey: ["settings-account"] }); }, onError: (e) => toast.error(e.message) });
@@ -248,10 +270,14 @@ function AccountSettings({ fullName, phone }: { fullName: string; phone: string 
       {locations.isPending ? <Skeleton className="h-12 rounded-xl" /> : locations.error ? <p className="text-sm text-rose-200">{locations.error.message}</p> : <><Label htmlFor="preferred-location" className={panelLabelCls}>Preferred active branch</Label><Select value={query.data?.activeLocationId ?? "none"} disabled={query.isPending || !!query.error || locationMutation.isPending} onValueChange={(value) => locationMutation.mutate({ data: { locationId: value === "none" ? null : value } })}><SelectTrigger id="preferred-location" className={panelControlCls}><SelectValue placeholder={query.data?.activeLocationId ? "Saved branch (browse locations to view)" : "No active branch"} /></SelectTrigger><SelectContent><SelectItem value="none">No active branch</SelectItem>{(locations.data?.rows ?? []).filter((row) => row.active).map((row) => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select><Pagination page={page} count={locations.data?.count ?? 0} setPage={(locationsPage) => void navigate({ to: ".", search: (prev) => ({ ...prev, locationsPage }) })} /></>}
     </Section>
     <Section title="Danger zone" icon={Shield}>
-      <p className="text-sm text-white/70">Reset Account is unavailable until test records are identified. Delete My Account is unavailable until a verified deletion and retention process is configured.</p>
-      <div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" disabled>Reset Account</Button><Button variant="outline" disabled>Delete My Account</Button><Button variant="outline" disabled={busy} onClick={() => setSigningOut("local")}>Sign Out</Button><Button variant="outline" disabled={busy} onClick={() => setSigningOut("global")}>Sign out of all devices</Button></div>
+      <p className="text-sm text-white/70">Reset clears your transactions and activity and sets product stock to zero, while preserving your shop setup, catalogue, customers, suppliers and staff. Delete My Account deactivates your account and all business records; it does not physically erase retained records.</p>
+      <div className="mt-4 flex flex-wrap gap-2">{query.data?.canManageAccount ? <><Button variant="outline" disabled={actionMutation.isPending} onClick={() => setAction("reset")}>Reset Account</Button><Button variant="outline" disabled={actionMutation.isPending} onClick={() => setAction("delete")}>Delete My Account</Button></> : <p className="w-full text-xs text-white/50">Account reset and deletion are available only to the primary administrator.</p>}<Button variant="outline" disabled={busy} onClick={() => setSigningOut("local")}>Sign Out</Button><Button variant="outline" disabled={busy} onClick={() => setSigningOut("global")}>Sign out of all devices</Button></div>
       <p className="mt-3 text-xs text-white/50">Other devices are signed out when their sessions refresh. Already-issued access tokens remain valid until they expire.</p>
     </Section>
+    <ModernDialog open={action !== null} onClose={() => { if (!actionMutation.isPending) closeAction(); }} title={action === "reset" ? "Reset Account" : "Delete My Account"} icon={Shield} footer={<Button variant="destructive" disabled={actionMutation.isPending || !password || confirmation !== (action === "reset" ? "RESET" : "DELETE")} onClick={() => { const parsed = accountActionSchema.safeParse({ action, confirmation, password }); if (parsed.success) actionMutation.mutate({ data: parsed.data }); }}>{actionMutation.isPending ? "Verifying…" : action === "reset" ? "Clear account test data" : "Deactivate my account"}</Button>}>
+      <p className="mb-4 text-sm text-white/70">{action === "reset" ? "All sales, purchases, payments, tax transactions and activity will be deleted. Product stock will become zero. Business setup and master records remain." : "Your account and all business records will be deactivated and inaccessible. Retained data is not physically erased. You will be signed out of your account."} This action cannot be undone from the app.</p>
+      <div className="space-y-4"><TextField label={action === "reset" ? "Type RESET to confirm" : "Type DELETE to confirm"} value={confirmation} onChange={setConfirmation} /><TextField label="Current account password" type="password" value={password} onChange={setPassword} /></div>
+    </ModernDialog>
     <ConfirmDialog confirmLabel="Sign out" open={signingOut !== null} onClose={() => { if (!busy) setSigningOut(null); }} title={signingOut === "global" ? "Sign out of all devices?" : "Sign out?"} description="Your saved business records will not be deleted. You will need your phone number and password to sign in again." onConfirm={() => void signOut()} />
   </div>;
 }

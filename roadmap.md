@@ -29,3 +29,5 @@
 - [ ] Privacy policy and version/build wait for actual content.
 - [ ] Reset Account waits for the owner's definition of test data; account deletion waits for verified deletion/retention safeguards.
 - [ ] Offline sync/device lists, PIN/biometric lock, translations/themes, optional inventory field visibility and automated WhatsApp/SMS reminders require their own integrations; clearly unavailable, not simulated.
+- [ ] Add owner/admin-only transactional reset with exact-word and current-password verification; preserve shop setup and master records and zero existing product/warehouse stock.
+- [ ] Add protected account deactivation/deletion with immediate session cleanup; verify using isolated accounts only.

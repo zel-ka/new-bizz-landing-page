@@ -133,13 +133,24 @@ function AuthPage() {
   const hasSessionRef = useRef(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        navigate({ to: "/dashboard", replace: true });
-      }
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session && !celebratingRef.current) navigate({ to: "/dashboard", replace: true });
+    let checking = false;
+    const routeSession = async () => {
+      if (checking || celebratingRef.current) return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc("is_account_active");
+        if (error || data !== true) {
+          await supabase.auth.signOut({ scope: "local" });
+          toast.error(error ? "Could not verify account access. Please try again." : "This account has been deactivated.");
+          return;
+        }
+        await navigate({ to: "/dashboard", replace: true });
+      } finally { checking = false; }
+    };
+    void supabase.auth.getSession().then(({ data }) => { if (data.session) void routeSession(); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Leave the auth callback before using the client again (its session lock is held).
+      if (session && !celebratingRef.current) queueMicrotask(() => void routeSession());
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);

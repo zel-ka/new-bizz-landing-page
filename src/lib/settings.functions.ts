@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { accountSettingsSchema, activeLocationSchema, locationSchema, notificationSettingsSchema, productThresholdSchema, profileSettingsSchema, receiptSettingsSchema, ownerAlertClock, resolveStockThresholds, stockSettingsSchema } from "@/lib/settings-schema";
+import { accountActionSchema, accountSettingsSchema, activeLocationSchema, locationSchema, notificationSettingsSchema, productThresholdSchema, profileSettingsSchema, receiptSettingsSchema, ownerAlertClock, resolveStockThresholds, stockSettingsSchema } from "@/lib/settings-schema";
 
 export const getSettings = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [profile, settings] = await Promise.all([
@@ -80,12 +80,13 @@ export const getOwnerAlerts = createServerFn({ method: "GET" }).middleware([requ
 });
 
 export const getSettingsAccount = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const [subscription, active] = await Promise.all([
+  const [subscription, active, role] = await Promise.all([
     context.supabase.from("business_subscription").select("plan,status,expires_at").eq("business_id", context.userId).maybeSingle(),
     context.supabase.from("business_settings").select("setting_value").eq("user_id", context.userId).eq("setting_key", "settings.activeLocation").maybeSingle(),
+    context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
   ]);
-  if (subscription.error || active.error) throw new Error("Could not load account settings.");
-  return { subscription: subscription.data, activeLocationId: active.data?.setting_value || null };
+  if (subscription.error || active.error || role.error) throw new Error("Could not load account settings.");
+  return { subscription: subscription.data, activeLocationId: active.data?.setting_value || null, canManageAccount: role.data === true };
 });
 export const saveSettingsAccount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(accountSettingsSchema).handler(async ({ data, context }) => {
   const { error } = await context.supabase.from("profiles").update(data).eq("id", context.userId).select("id").single();
@@ -100,4 +101,15 @@ export const saveActiveLocation = createServerFn({ method: "POST" }).middleware(
   const { error } = await context.supabase.from("business_settings").upsert({ user_id: context.userId, setting_key: "settings.activeLocation", setting_value: data.locationId ?? "", description: "Preferred active branch" }, { onConflict: "user_id,setting_key" });
   if (error) throw new Error("Could not save your active location.");
   return { saved: true };
+});
+
+export const performAccountAction = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(accountActionSchema).handler(async ({ data, context }) => {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const token = (getRequestHeader("authorization") ?? "").replace(/^Bearer /, "");
+  const { verifyAccountPassword } = await import("@/lib/account-actions.server");
+  await verifyAccountPassword(context.supabase, context.userId, token, data.password);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.rpc(data.action === "reset" ? "reset_account_transactions" : "deactivate_own_account", { _user_id: context.userId });
+  if (error) throw new Error(data.action === "reset" ? "Account reset could not complete. No transactions were changed." : "Account deactivation could not complete. Please try again.");
+  return { completed: true, action: data.action };
 });

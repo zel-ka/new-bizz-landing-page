@@ -53,3 +53,8 @@ export const accountSettingsSchema = z.object({
   full_name: z.string().trim().min(1, "Enter your name.").max(200),
 });
 export const activeLocationSchema = z.object({ locationId: z.uuid().nullable() });
+
+export const accountActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("reset"), confirmation: z.literal("RESET"), password: z.string().min(1).max(1024) }),
+  z.object({ action: z.literal("delete"), confirmation: z.literal("DELETE"), password: z.string().min(1).max(1024) }),
+]);
