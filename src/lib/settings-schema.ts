@@ -58,3 +58,12 @@ export const accountActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reset"), confirmation: z.literal("RESET"), password: z.string().min(1).max(1024) }),
   z.object({ action: z.literal("delete"), confirmation: z.literal("DELETE"), password: z.string().min(1).max(1024) }),
 ]);
+
+export function visibleOwnerAlerts(input: { due: boolean; notifications: NotificationSettings; stock: StockSettings; metrics: { low_stock: number; out_of_stock: number } }) {
+  if (!input.notifications.system) return [];
+  const alerts: Array<"daily" | "low" | "out"> = [];
+  if (input.notifications.dailySummary && input.due) alerts.push("daily");
+  if (input.notifications.criticalStock && input.stock.lowEnabled && input.metrics.low_stock > 0) alerts.push("low");
+  if (input.notifications.criticalStock && input.stock.outEnabled && input.metrics.out_of_stock > 0) alerts.push("out");
+  return alerts;
+}

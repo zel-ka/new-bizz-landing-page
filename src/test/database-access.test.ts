@@ -73,3 +73,9 @@ test("uploaded business files remain private and their owner can access them", {
     assert.equal(removed.status, 200);
   }
 });
+test("reset and deactivation RPCs cannot bypass current-password verification", { skip }, async () => {
+  for (const name of ["reset_account_transactions", "deactivate_own_account"]) {
+    const response = await request(`rpc/${name}`, { method: "POST", body: JSON.stringify({ _user_id: userId }) });
+    assert.ok([401, 403, 404].includes(response.status), `${name} unexpectedly callable: ${response.status}`);
+  }
+});

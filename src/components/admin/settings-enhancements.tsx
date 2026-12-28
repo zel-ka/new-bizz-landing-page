@@ -16,8 +16,8 @@ import { TaxTable } from "@/components/tax/tax-workspace";
 import { BusinessLogoPicker } from "@/components/business/logo-picker";
 import { businessLogoUrl, uploadBusinessLogo } from "@/lib/business-logo";
 import { supabase } from "@/integrations/supabase/client";
-import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile, getSettingsAccount, saveSettingsAccount, saveActiveLocation, performAccountAction } from "@/lib/settings.functions";
-import { accountActionSchema, accountSettingsSchema, classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
+import { deleteSettingsLocation, findSettingsProducts, getSettings, getSettingsLocations, saveProductThresholds, saveSettingsLocation, saveSettingsPreferences, saveSettingsProfile, getSettingsAccount, saveSettingsAccount, saveActiveLocation, performAccountAction, getOwnerAlerts } from "@/lib/settings.functions";
+import { visibleOwnerAlerts, accountActionSchema, accountSettingsSchema, classifyStock, notificationSettingsSchema, profileSettingsSchema, receiptSettingsSchema, resolveStockThresholds, stockSettingsSchema, type NotificationSettings, type ReceiptSettings, type StockSettings } from "@/lib/settings-schema";
 
 const CARD = "rounded-3xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl sm:p-5";
 const PRIMARY = "h-9 bg-amber-400 text-black hover:bg-amber-300";
@@ -137,9 +137,10 @@ export function SettingsEnhancements() {
     <Section title="Notifications & offers · Owner alerts" icon={Bell}>
       <div className="grid gap-3 sm:grid-cols-2">{([ ["system", "System notifications"], ["updates", "Product updates"], ["offers", "Promotional news"], ["dailySummary", "Daily evening sales summary"], ["criticalStock", "Critical stock alerts"] ] as const).map(([key,label]) => <Toggle key={key} label={label} checked={notifications[key]} onChange={(v) => setNotifications((p) => ({ ...p, [key]: v }))} />)}<Toggle label="Unsynced device warnings" checked={notifications.unsyncedDevices} onChange={(unsyncedDevices) => setNotifications((p) => ({ ...p, unsyncedDevices }))} /></div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2"><TextField label="Daily summary time" type="time" value={notifications.dailyTime} onChange={(dailyTime) => setNotifications((p) => ({ ...p, dailyTime }))} /><TextField label="Time zone" value={notifications.timezone} onChange={(timezone) => setNotifications((p) => ({ ...p, timezone }))} /></div>
-      <p className="mt-3 text-xs text-white/50">Owner alerts appear in the notification bell while the app is open. Daily summaries become available after your chosen time. Device-sync warnings and news preferences are saved; device-sync tracking and a news feed are not connected yet.</p>
+      <p className="mt-3 text-xs text-white/50">Owner alerts appear below while Settings is open. Daily summaries become available after your chosen time; this does not send messages while the app is closed. Device-sync warnings and news preferences are saved; device-sync tracking and a news feed are not connected yet.</p>
       <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("notifications")}>Save notification settings</Button></div>
     </Section>
+    <OwnerAlerts />
     <h2 id="settings-group-4" className="scroll-mt-6 font-display text-lg text-white">Preferences, sync & account security</h2>
     <Section title="Preferences" icon={Shield}>
       <p className="text-sm text-white/70">The app currently uses English and its existing appearance. English / Kiswahili translation and System / Light / Dark appearance switching are not connected.</p>
@@ -280,4 +281,14 @@ function AccountSettings({ fullName, phone }: { fullName: string; phone: string 
     </ModernDialog>
     <ConfirmDialog confirmLabel="Sign out" open={signingOut !== null} onClose={() => { if (!busy) setSigningOut(null); }} title={signingOut === "global" ? "Sign out of all devices?" : "Sign out?"} description="Your saved business records will not be deleted. You will need your phone number and password to sign in again." onConfirm={() => void signOut()} />
   </div>;
+}
+
+function OwnerAlerts() {
+  const load = useServerFn(getOwnerAlerts);
+  const query = useQuery({ queryKey: ["owner-alerts"], queryFn: () => load(), refetchInterval: 60000 });
+  const data = query.data;
+  const alerts = data ? visibleOwnerAlerts(data) : [];
+  return <Section title="Current owner alerts" icon={Bell}>
+    {query.isPending ? <Skeleton className="h-20 rounded-2xl" /> : query.error ? <div><p className="text-sm text-white/70">Could not load owner alerts.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry owner alerts</Button></div> : alerts.length ? <div className="space-y-3">{alerts.map((kind) => <div key={kind} className="rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/80">{kind === "daily" ? `Daily sales summary · ${data!.day}: ${data!.metrics.sales_count} sales · ${data!.currency} ${data!.metrics.sales_total.toLocaleString()} · Received ${data!.currency} ${data!.metrics.cash_received.toLocaleString()}` : kind === "low" ? `${data!.metrics.low_stock} products have low stock.` : `${data!.metrics.out_of_stock} products are out of stock.`}</div>)}</div> : <p className="text-sm text-white/60">No owner alerts currently match your saved preferences.</p>}
+  </Section>;
 }

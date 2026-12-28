@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountActionSchema, accountSettingsSchema, activeLocationSchema, profileSettingsSchema, classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
+import { visibleOwnerAlerts, accountActionSchema, accountSettingsSchema, activeLocationSchema, profileSettingsSchema, classifyStock, ownerAlertClock, resolveStockThresholds, stockSettingsSchema, receiptSettingsSchema, notificationSettingsSchema } from "../lib/settings-schema";
 
 test("per-product thresholds override global defaults while null inherits", () => {
   const global = stockSettingsSchema.parse({ lowStock: 5, outOfStock: 0, expiryDays: 30 });
@@ -48,4 +48,13 @@ test("destructive actions require the exact confirmation word and a password", (
     assert.equal(accountActionSchema.safeParse({ action, confirmation, password: "" }).success, false);
     assert.equal(accountActionSchema.safeParse({ action, confirmation: action === "reset" ? "DELETE" : "RESET", password: "current-password" }).success, false);
   }
+});
+
+test("owner alerts respect system, daily and individual stock switches", () => {
+  const notifications = notificationSettingsSchema.parse({ dailySummary: true, criticalStock: true });
+  const stock = stockSettingsSchema.parse({});
+  const input = { due: true, notifications, stock, metrics: { low_stock: 2, out_of_stock: 1 } };
+  assert.deepEqual(visibleOwnerAlerts(input), ["daily", "low", "out"]);
+  assert.deepEqual(visibleOwnerAlerts({ ...input, notifications: { ...notifications, system: false } }), []);
+  assert.deepEqual(visibleOwnerAlerts({ ...input, due: false, stock: { ...stock, lowEnabled: false } }), ["out"]);
 });
