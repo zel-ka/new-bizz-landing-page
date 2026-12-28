@@ -48,3 +48,28 @@ test("owner settings save and update using the restored composite key", { skip }
     assert.equal(response.status, 204);
   }
 });
+
+test("uploaded business files remain private and their owner can access them", { skip }, async () => {
+  assert.ok(url && key && token);
+  const path = `test-restore/${crypto.randomUUID()}.txt`;
+  const headers = { apikey: key, Authorization: `Bearer ${token}` };
+  const upload = await fetch(`${url}/storage/v1/object/product-images/${path}`, {
+    method: "POST", headers: { ...headers, "Content-Type": "text/plain" }, body: "Temporary restoration check",
+  });
+  assert.equal(upload.status, 200);
+  try {
+    const signed = await fetch(`${url}/storage/v1/object/sign/product-images/${path}`, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 60 }),
+    });
+    assert.equal(signed.status, 200);
+    const result = await signed.json() as { signedURL: string };
+    assert.equal(typeof result.signedURL, "string");
+    const publicRead = await fetch(`${url}/storage/v1/object/public/product-images/${path}`);
+    assert.equal(publicRead.ok, false);
+  } finally {
+    const removed = await fetch(`${url}/storage/v1/object/product-images`, {
+      method: "DELETE", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [path] }),
+    });
+    assert.equal(removed.status, 200);
+  }
+});

@@ -3,9 +3,10 @@
 ## Database backup and errors
 - [x] Apply the uploaded public schema and reference permission data safely.
 - [x] Verify generated database types and fix remaining compilation errors.
-- [ ] Check sign-in screen, access isolation and a saved record.
+- [x] Check sign-in screen, access isolation and a saved record with a temporary test account.
 - [x] Import all 61 historical public records and verify row counts.
-- [ ] Connect restored Dikza Shop data to the owner’s 0688129974 sign-in account after that account exists.
+- [ ] Connect restored Dikza Shop data to the owner’s 0688129974 sign-in account after the owner registers it; direct Auth account import is refused.
+- [x] Enable immediate phone/password sign-in without email confirmation with the owner’s explicit approval.
 
 
 ## Settings (selected priority)
