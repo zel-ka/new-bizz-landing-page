@@ -11,23 +11,23 @@
 
 
 ## Settings (selected priority)
-- [ ] Add saved business profile, location management, receipt preview, stock thresholds and notification preferences without replacing existing Settings.
-- [ ] Verify ownership rules, saving, printing preview and mobile layout.
-- [ ] Add in-app owner alerts without external delivery: daily evening summaries and critical-stock alerts; show device-sync limitations clearly.
+- [x] Reuse saved business profile, location management, receipt preview, stock thresholds and notification preferences in clean Settings.
+- [x] Verify ownership rules, saving, printing preview and mobile layout.
+- [x] Add in-app owner alerts in Settings without external delivery; show device-sync limitations clearly.
 
 ## Remaining requested modules (waiting for priority after Settings)
 - [ ] Units, brands and customer price groups with checkout integration.
 - [ ] Cash-register shifts and cash reconciliation.
-- [ ] Your Plan & Account, support and confirmed account actions.
+- [x] Your Plan & Account, support and confirmed account actions.
 
 ## Clean Settings interface
 - [x] Remove the raw setting values, resolved scope list and development overlays from Settings.
 - [x] Reuse existing profile, branch, receipt, stock and notification forms in six clean groups.
 - [x] Add personal profile saving, preferred branch selection and confirmed sign-out actions.
-- [ ] Verify Settings in the running app, saved changes and mobile layout.
+- [x] Verify Settings in the running app, saved changes and mobile layout.
 - [x] Connect Help & Support and Upgrade links to the supplied WhatsApp number.
 - [ ] Privacy policy and version/build wait for actual content.
-- [ ] Reset Account waits for the owner's definition of test data; account deletion waits for verified deletion/retention safeguards.
+- [x] Implement the owner's transaction-reset rules and password-verified account deactivation safeguards.
 - [ ] Offline sync/device lists, PIN/biometric lock, translations/themes, optional inventory field visibility and automated WhatsApp/SMS reminders require their own integrations; clearly unavailable, not simulated.
-- [ ] Add owner/admin-only transactional reset with exact-word and current-password verification; preserve shop setup and master records and zero existing product/warehouse stock.
-- [ ] Add protected account deactivation/deletion with immediate session cleanup; verify using isolated accounts only.
+- [x] Verify admin-only transactional reset with exact-word and current-password verification; preserve shop setup/master records and zero product stock (the schema has no separate stock_levels table).
+- [x] Verify protected account deactivation with immediate session cleanup using isolated accounts only; retained records are inaccessible, not physically erased.
