@@ -131,7 +131,7 @@ export async function saveCustomRole(input: {
       setting_value: JSON.stringify({ name: input.name.trim(), permissions: input.permissions }),
       description: "Business-defined custom role",
     },
-    { onConflict: "setting_key" },
+    { onConflict: "user_id,setting_key" },
   );
   if (error) throw new Error(error.message);
   return id;
@@ -156,7 +156,7 @@ export async function deleteCustomRole(id: string) {
       .from("business_settings")
       .upsert(
         { setting_key: row.setting_key, setting_value: JSON.stringify(list.filter((r) => r !== id)) },
-        { onConflict: "setting_key" },
+        { onConflict: "user_id,setting_key" },
       );
   }
 
@@ -270,7 +270,7 @@ export async function setUserRoles(userId: string, next: UserRoleAssignment) {
       setting_value: JSON.stringify(next.custom),
       description: "Custom role assignments for this user",
     },
-    { onConflict: "setting_key" },
+    { onConflict: "user_id,setting_key" },
   );
   if (customError) throw new Error(customError.message);
 }

@@ -1,10 +1,11 @@
 # Current work
 
 ## Database backup and errors
-- [ ] Apply the uploaded public schema and reference permission data safely.
-- [ ] Verify generated database types and fix remaining compilation errors.
+- [x] Apply the uploaded public schema and reference permission data safely.
+- [x] Verify generated database types and fix remaining compilation errors.
 - [ ] Check sign-in screen, access isolation and a saved record.
-- [ ] Import historical business records and verify source row counts; preserve original owner IDs until account mapping is confirmed.
+- [x] Import all 61 historical public records and verify row counts.
+- [ ] Connect restored Dikza Shop data to the owner’s 0688129974 sign-in account after that account exists.
 
 
 ## Settings (selected priority)
