@@ -38,7 +38,7 @@ test("owner settings save and update using the restored composite key", { skip }
         method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
         body: JSON.stringify({ user_id: userId, setting_key: settingKey, setting_value: value }),
       });
-      assert.equal(response.status, 201);
+      assert.equal(response.status, value === "first" ? 201 : 200);
       const rows = await response.json() as Array<{ setting_value: string }>;
       assert.equal(rows.length, 1);
       assert.equal(rows[0]?.setting_value, value);

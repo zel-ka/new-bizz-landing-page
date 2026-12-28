@@ -8,6 +8,13 @@
       "when": 1798458917661,
       "tag": "0000_restore_uploaded_business_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798459471422,
+      "tag": "0001_private_business_file_access",
+      "breakpoints": true
     }
   ]
 }

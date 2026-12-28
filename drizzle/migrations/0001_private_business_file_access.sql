@@ -1,0 +1,6 @@
+CREATE POLICY "Business owners read uploaded files" ON storage.objects FOR SELECT TO authenticated USING (bucket_id IN ('product-images', 'tax-documents') AND owner_id = (select auth.uid())::text);
+CREATE POLICY "Business owners upload files" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id IN ('product-images', 'tax-documents') AND owner_id = (select auth.uid())::text);
+CREATE POLICY "Business owners update uploaded files" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id IN ('product-images', 'tax-documents') AND owner_id = (select auth.uid())::text) WITH CHECK (bucket_id IN ('product-images', 'tax-documents') AND owner_id = (select auth.uid())::text);
+CREATE POLICY "Business owners delete uploaded files" ON storage.objects FOR DELETE TO authenticated USING (bucket_id IN ('product-images', 'tax-documents') AND owner_id = (select auth.uid())::text);
+CREATE INDEX IF NOT EXISTS restore_role_permissions_permission_key_idx ON public.role_permissions(permission_key);
+CREATE INDEX IF NOT EXISTS restore_user_permission_overrides_permission_key_idx ON public.user_permission_overrides(permission_key);
