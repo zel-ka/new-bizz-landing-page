@@ -4,6 +4,7 @@ import { AdminPage } from "@/components/admin/admin-workspace";
 
 export const Route = createFileRoute("/_authenticated/m/admin/settings")({
   validateSearch: z.object({
+    section: z.string().optional(),
     locationsPage: z.number().optional(),
     stockPage: z.number().optional(),
     stockSearch: z.string().optional(),

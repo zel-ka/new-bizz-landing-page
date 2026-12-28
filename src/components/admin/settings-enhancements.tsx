@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Building2, MapPin, Package, Printer, Plus, UserRound, Shield, RefreshCw, CircleHelp, CreditCard } from "lucide-react";
+import { ArrowLeft, ChevronRight, Bell, Building2, MapPin, Package, Printer, Plus, UserRound, Shield, RefreshCw, CircleHelp, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,14 @@ import { visibleOwnerAlerts, accountActionSchema, accountSettingsSchema, classif
 
 const CARD = "rounded-3xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl sm:p-5";
 const PRIMARY = "h-9 bg-amber-400 text-black hover:bg-amber-300";
+const SETTINGS_SECTIONS = [
+  { id: "shop", label: "Shop", icon: Building2 },
+  { id: "receipts", label: "Receipts & printing", icon: Printer },
+  { id: "stock", label: "Stock & alerts", icon: Package },
+  { id: "customers", label: "Customers & notifications", icon: Bell },
+  { id: "preferences", label: "Preferences, sync & account security", icon: Shield },
+  { id: "account", label: "Your plan & account", icon: CreditCard },
+];
 type Profile = Parameters<typeof profileSettingsSchema.parse>[0];
 type Location = { id: string; name: string; address: string; phone: string; active: boolean };
 type Product = { id: string; name: string; stock_quantity: number; low_stock_threshold: number | null; out_of_stock_threshold: number | null; expiry_warning_days: number | null };
@@ -38,6 +46,8 @@ function Pagination({ page, count, setPage }: { page: number; count: number; set
 }
 
 export function SettingsEnhancements() {
+  const search = useSearch({ from: "/_authenticated/m/admin/settings" });
+  const selectedSection = SETTINGS_SECTIONS.find((item) => item.id === search.section);
   const load = useServerFn(getSettings);
   const saveProfile = useServerFn(saveSettingsProfile);
   const savePreferences = useServerFn(saveSettingsPreferences);
@@ -99,10 +109,26 @@ export function SettingsEnhancements() {
     document.body.appendChild(frame);
     frame.contentWindow?.addEventListener("afterprint", () => frame.remove(), { once: true });
   };
+  if (!selectedSection) return <nav aria-label="Settings sections" className="mx-auto max-w-md md:max-w-6xl">
+    <div className="mt-4 grid grid-cols-4 gap-4 md:mt-8 md:gap-8">
+      {SETTINGS_SECTIONS.slice(0, 4).map((item) => <Link key={item.id} to="/m/admin/settings" search={{ section: item.id }} className="group flex min-w-0 flex-col items-center gap-3 md:gap-4">
+        <div className="grid h-16 w-16 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/15 backdrop-blur-xl transition group-hover:bg-amber-400/25 md:h-28 md:w-28 md:rounded-3xl"><item.icon className="h-6 w-6 text-amber-400 md:h-10 md:w-10" /></div>
+        <span className="text-center text-[11px] font-semibold text-white md:text-sm">{item.label}</span>
+      </Link>)}
+    </div>
+    <div className="mt-8 rounded-3xl border border-white/30 bg-white/10 p-5 backdrop-blur-xl">
+      <h2 className="font-display text-lg font-bold text-white">More Options</h2>
+      <div className="mt-3 h-px bg-white/20" />
+      <ul className="mt-2 divide-y divide-white/20">{SETTINGS_SECTIONS.slice(4).map((item) => <li key={item.id}><Link to="/m/admin/settings" search={{ section: item.id }} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 text-left transition hover:bg-white/10">
+        <div className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400/15"><item.icon className="h-4 w-4 text-amber-400" /></div><span className="text-[15px] font-medium text-white">{item.label}</span><ChevronRight className="h-4 w-4 text-white/60" />
+      </Link></li>)}</ul>
+    </div>
+  </nav>;
   if (query.isPending) return <div className="space-y-4" aria-label="Loading settings"><Skeleton className="h-48 rounded-3xl" /><Skeleton className="h-40 rounded-3xl" /></div>;
   if (query.error) return <div className={CARD}><p className="text-sm text-rose-200">{query.error.message}</p><Button variant="outline" className="mt-3" onClick={() => void query.refetch()}>Retry settings</Button></div>;
   return <div className="space-y-5">
-    <div className="flex flex-wrap gap-2" aria-label="Settings sections">{["Shop", "Receipts & printing", "Stock & alerts", "Customers & notifications", "Preferences, sync & account security", "Your plan & account"].map((name, index) => <a key={name} href={`#settings-group-${index}`} className="rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-white/70 hover:bg-white/10">{name}</a>)}</div>
+    <Button variant="outline" asChild><Link to="/m/admin/settings" search={{}}><ArrowLeft className="h-4 w-4" />Back to Settings</Link></Button>
+    {selectedSection.id === "shop" && <div className="space-y-5">
     <h2 id="settings-group-0" className="scroll-mt-6 font-display text-lg text-white">Shop</h2>
     <Section title="Shop · Business profile" icon={Building2}>
       <div className="grid gap-4 sm:grid-cols-2">{profileField("business_name", "Business name")}{profileField("business_address", "Physical address")}{profileField("phone", "Primary phone")}{profileField("additional_phones", "Additional phone numbers")}{profileField("business_email", "Business email", "email")}{profileField("tax_registration_number", "TIN / Tax registration number")}{profileField("business_type", "Business type")}{profileField("sector", "Sector")}{profileField("currency", "Currency code")}{profileField("receipt_header", "Receipt header")}</div>
@@ -111,6 +137,8 @@ export function SettingsEnhancements() {
       <p className="mt-4 text-xs text-white/50">Existing legal form, sector, activities, employee and tax-registration fields remain available in <Link to="/m/compliance/profile" className="text-amber-200 underline">Business Profile</Link>.</p>
     </Section>
     <LocationSettings />
+    </div>}
+    {selectedSection.id === "receipts" && <div className="space-y-5">
     <h2 id="settings-group-1" className="scroll-mt-6 font-display text-lg text-white">Receipts & printing</h2>
     <Section title="Printer & receipt settings" icon={Printer}>
       <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="paper-size" className={panelLabelCls}>Paper size</Label><Select value={receipts.paperSize} onValueChange={(v) => setReceipts((p) => ({ ...p, paperSize: v as ReceiptSettings["paperSize"] }))}><SelectTrigger id="paper-size" className={panelControlCls}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="80mm">80mm thermal</SelectItem><SelectItem value="58mm">58mm thermal</SelectItem><SelectItem value="A4">A4</SelectItem></SelectContent></Select></div><TextField label="Receipt footer message" value={receipts.footer} onChange={(footer) => setReceipts((p) => ({ ...p, footer }))} /></div>
@@ -118,6 +146,8 @@ export function SettingsEnhancements() {
       <p className="mt-3 text-xs text-white/50">Receipt preferences apply to the test print below. Existing invoice and quotation PDFs remain unchanged.</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2"><Button variant="outline" size="sm" onClick={() => setPreview(true)}>Test Print</Button><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("receipts")}>Save receipt settings</Button></div>
     </Section>
+    </div>}
+    {selectedSection.id === "stock" && <div className="space-y-5">
     <h2 id="settings-group-2" className="scroll-mt-6 font-display text-lg text-white">Stock & alerts</h2>
     <Section title="Stock alerts" icon={Package}>
       <div className="grid gap-4 sm:grid-cols-3"><TextField label="Global low-stock threshold" type="number" value={stock.lowStock} onChange={(v) => setStock((p) => ({ ...p, lowStock: Number(v) }))} /><TextField label="Global out-of-stock threshold" type="number" value={stock.outOfStock} onChange={(v) => setStock((p) => ({ ...p, outOfStock: Number(v) }))} /><TextField label="Expiry warning days" type="number" value={stock.expiryDays} onChange={(v) => setStock((p) => ({ ...p, expiryDays: Number(v) }))} /></div>
@@ -130,6 +160,8 @@ export function SettingsEnhancements() {
       <p className="text-sm text-white/70">Product fields are managed by the existing Inventory form. Field visibility controls are not connected yet.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">{["Expiry date field", "Batch number field", "Barcode field"].map((label) => <Toggle key={label} label={label} checked={false} disabled onChange={() => {}} />)}</div>
     </Section>
+    </div>}
+    {selectedSection.id === "customers" && <div className="space-y-5">
     <h2 id="settings-group-3" className="scroll-mt-6 font-display text-lg text-white">Customers & notifications</h2>
     <Section title="Payment reminders" icon={Bell}>
       <p className="text-sm text-white/70">Automated overdue reminders and WhatsApp/SMS delivery are not connected. Existing customer credit records remain unchanged.</p>
@@ -141,6 +173,8 @@ export function SettingsEnhancements() {
       <div className="mt-4 flex justify-end"><Button className={PRIMARY} disabled={preferencesMutation.isPending} onClick={() => saveSection("notifications")}>Save notification settings</Button></div>
     </Section>
     <OwnerAlerts />
+    </div>}
+    {selectedSection.id === "preferences" && <div className="space-y-5">
     <h2 id="settings-group-4" className="scroll-mt-6 font-display text-lg text-white">Preferences, sync & account security</h2>
     <Section title="Preferences" icon={Shield}>
       <p className="text-sm text-white/70">The app currently uses English and its existing appearance. English / Kiswahili translation and System / Light / Dark appearance switching are not connected.</p>
@@ -160,8 +194,11 @@ export function SettingsEnhancements() {
       <p className="mt-2 text-sm text-white/70">Privacy Policy: no policy has been supplied.</p>
       <p className="mt-2 text-xs text-white/50">App: Bizz · Version / build: not configured</p>
     </Section>
+    </div>}
+    {selectedSection.id === "account" && <div className="space-y-5">
     <h2 id="settings-group-5" className="scroll-mt-6 font-display text-lg text-white">Your plan & account</h2>
     <AccountSettings fullName={query.data?.profile.full_name ?? ""} phone={query.data?.profile.phone ?? ""} />
+    </div>}
     <ModernDialog open={preview} onClose={() => setPreview(false)} title="Test receipt preview" description={`${receipts.paperSize} · Printer alignment test, not a sale`} icon={Printer} footer={<Button className={PRIMARY} onClick={printReceipt}>Print preview</Button>}>
       <div ref={receiptRef} style={{ width: receipts.paperSize === "A4" ? "100%" : receipts.paperSize, maxWidth: "100%", margin: "0 auto", background: "white", color: "black", padding: "5mm", boxSizing: "border-box", fontFamily: "monospace", fontSize: "12px", textAlign: "center", overflowWrap: "anywhere" }}>
         {receipts.showLogo && (logo || logoUrl) ? <img src={logo || logoUrl || ""} alt="Business logo" width={120} height={60} style={{ objectFit: "contain", margin: "0 auto 8px" }} /> : null}
