@@ -31,3 +31,6 @@
 - [ ] Offline sync/device lists, PIN/biometric lock, translations/themes, optional inventory field visibility and automated WhatsApp/SMS reminders require their own integrations; clearly unavailable, not simulated.
 - [x] Verify admin-only transactional reset with exact-word and current-password verification; preserve shop setup/master records and zero product stock (the schema has no separate stock_levels table).
 - [x] Verify protected account deactivation with immediate session cleanup using isolated accounts only; retained records are inaccessible, not physically erased.
+
+## Mobile menus
+- [x] Finish the mobile menu with expandable existing submenus; checked permitted menus, submenu navigation, active links, closing, 320px/390px phones and unchanged desktop navigation.

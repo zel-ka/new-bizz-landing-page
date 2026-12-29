@@ -7,6 +7,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import desertSunsetBg from "@/assets/desert-sunset-bg.jpg";
 import { MobileNav } from "@/components/mobile-nav";
+import { MobileMenu } from "@/components/mobile-menu";
 import { BusinessScopeProvider, useBusinessScope } from "@/components/business-scope-provider";
 import { ScopeGuard } from "@/components/scope-guard";
 import { useBusinessProfile } from "@/hooks/use-business-profile";
@@ -208,11 +209,14 @@ function AuthedLayout() {
           />
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/70 via-black/45 to-black/60" />
           <div className="relative flex items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
+              <MobileMenu compact />
+              <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white md:text-base">
                 {account?.businessName ?? heading.title}
               </p>
               <p className="truncate text-xs text-white/70">{heading.subtitle}</p>
+              </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <button className="relative grid h-9 w-9 place-items-center rounded-full bg-white/5 text-white/80 transition hover:bg-white/10">

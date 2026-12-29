@@ -3,13 +3,14 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Package, ScanLine, ShieldCheck, LayoutGrid } from "lucide-react";
 import { ScanCaptureDialog } from "@/components/scan-capture";
 import { useScopedItems } from "@/components/scope-guard";
+import { MobileMenu } from "@/components/mobile-menu";
 
 const ITEMS = [
   { to: "/dashboard", label: "Home", icon: Home },
   { to: "/m/inventory", label: "Stock", icon: Package },
   { to: null, label: "Scan", icon: ScanLine, center: true },
   { to: "/m/compliance", label: "Comply", icon: ShieldCheck },
-  { to: "/m/admin", label: "More", icon: LayoutGrid },
+  { to: null, label: "Menu", icon: LayoutGrid },
 ];
 
 
@@ -26,6 +27,7 @@ export function MobileNav() {
           style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
         >
           {items.map((item) => {
+            if (item.label === "Menu") return <MobileMenu key={item.label} />;
             const active =
               !!item.to && (pathname === item.to || (item.to !== "/dashboard" && pathname.startsWith(item.to)));
             if (!item.to) {
